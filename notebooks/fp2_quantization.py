@@ -14,6 +14,20 @@
 # This file (`fp2_quantization.py`) is the source; `tools/py_to_ipynb.py` builds the `.ipynb`.
 
 # %% [markdown]
+# ## Install guard
+# Kaggle images may not ship onnx / onnxruntime. Install them only if they cannot be imported
+# (same as `%pip install`, but written as plain Python so the .py source stays valid).
+
+# %%
+import importlib.util, subprocess, sys
+_missing = [p for p in ["onnx", "onnxruntime"] if importlib.util.find_spec(p) is None]
+if _missing:
+    print("installing:", _missing)
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *_missing])
+else:
+    print("onnx and onnxruntime already installed")
+
+# %% [markdown]
 # ## Config
 # All knobs live here. If you change a value after a run, add an entry to `CHANGES`
 # so the reason ends up in `results/config.json`.
@@ -31,7 +45,10 @@ CFG = dict(
     img_size=128,
     n_train=50_000, n_test=10_000, n_calib=200, n_scan=2_000,
     fp32_epochs=5, fp32_batch=128, fp32_lr=0.01, fp32_momentum=0.9, fp32_wd=5e-4, fp32_amp=True,
-    qat_epochs=4, qat_batch=128, qat_lr=0.001, qat_momentum=0.9, qat_wd=5e-4, qat_amp=False,
+    qat_epochs=4, qat_batch=128, qat_momentum=0.9, qat_wd=5e-4, qat_amp=False,
+    # QAT runs: name -> learning rate. "qat" is the primary run (used by the claim check);
+    # "qat_lr1e-4" is a learning-rate sensitivity run, same seed, everything else equal.
+    qat_runs={"qat": 1e-3, "qat_lr1e-4": 1e-4},
     # "QAT clearly fails to converge" = final fake-quant top-1 more than this many points
     # below FP32 (or a NaN loss). Then MobileNetV2 QAT is redone with per-channel weights.
     qat_fail_drop=10.0,
@@ -491,8 +508,14 @@ def ort_session(path, threads=None, optimized_path=None):
     return ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"])
 
 
-def evaluate_onnx(path, x, y):
-    sess = ort_session(path)
+def evaluate_onnx(path, x, y, exact=False):
+    """exact=False: normal ORT (graph optimizations on, QDQ fused into integer kernels).
+    exact=True: optimizations off, so ORT runs DequantizeLinear + float ops, an exact float
+    simulation of the quantized model, with no integer-kernel effects such as int16 saturation."""
+    so = ort.SessionOptions()
+    so.graph_optimization_level = (ort.GraphOptimizationLevel.ORT_DISABLE_ALL if exact
+                                   else ort.GraphOptimizationLevel.ORT_ENABLE_ALL)
+    sess = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"])
     correct = 0
     for xb, yb in batches(x, y, CFG["eval_batch"]):
         logits = sess.run(None, {"input": preprocess(xb).numpy()})[0]
@@ -540,6 +563,10 @@ PTQ_VARIANTS = {
                                 extra={"CalibPercentile": CFG["calib_percentile"]}),
     "ptq_pc_entropy":      dict(per_channel=True, method=CalibrationMethod.Entropy, wclip=False),
     "ptq_pc_minmax_wclip": dict(per_channel=True, method=CalibrationMethod.MinMax, wclip=True),
+    # Same as the first two, but always 8-bit weights (reduce_range=False), like the paper and
+    # the QAT model, whatever the CPU flags say. The others follow the VNNI rule of stage 0.
+    "ptq_pt_minmax_rr0":   dict(per_channel=False, method=CalibrationMethod.MinMax, wclip=False, reduce_range=False),
+    "ptq_pc_minmax_rr0":   dict(per_channel=True, method=CalibrationMethod.MinMax, wclip=False, reduce_range=False),
 }
 
 
@@ -581,19 +608,22 @@ def stage3_ptq(name, variant):
         src = d / "fp32_wclip.onnx"
         export_onnx(folded, src)
     out = d / f"{variant}.onnx"
+    rr = v.get("reduce_range", REDUCE_RANGE)
     quantize_static(str(src), str(out), CalibReader(x_calib),
-                    quant_format=QuantFormat.QDQ, per_channel=v["per_channel"], reduce_range=REDUCE_RANGE,
+                    quant_format=QuantFormat.QDQ, per_channel=v["per_channel"], reduce_range=rr,
                     activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8,
                     calibrate_method=v["method"],
                     extra_options={"WeightSymmetric": True, "ActivationSymmetric": False, **v.get("extra", {})})
     fp32 = load_json(d / "fp32_onnx.json")
     acc = evaluate_onnx(out, x_test, y_test)
+    acc_exact = evaluate_onnx(out, x_test, y_test, exact=True)
     size = out.stat().st_size
-    res = dict(variant=variant, top1=acc, drop=fp32["top1_onnx"] - acc, size_bytes=size,
+    res = dict(variant=variant, top1=acc, drop=fp32["top1_onnx"] - acc,
+               top1_exact=acc_exact, drop_exact=fp32["top1_onnx"] - acc_exact, size_bytes=size,
                size_ratio=size / fp32["size_bytes"], per_channel=v["per_channel"],
-               calibrate_method=str(v["method"]), reduce_range=REDUCE_RANGE,
+               calibrate_method=str(v["method"]), reduce_range=rr,
                n_calib=len(x_calib), wclip_stats=clip_stats)
-    print({k: res[k] for k in ["variant", "top1", "drop", "size_ratio"]})
+    print({k: res[k] for k in ["variant", "top1", "top1_exact", "reduce_range", "size_ratio"]})
     save_json(res, d / f"{variant}.json")
 
 
@@ -766,20 +796,24 @@ def eval_fq(model, x=None, y=None, device=DEVICE):
         return evaluate(model, x_test if x is None else x, y_test if y is None else y, device)
 
 
-def run_qat(name, per_channel):
+QAT_RUNS = CFG["qat_runs"]   # run name -> learning rate
+PRIMARY_QAT = "qat"           # the run used by the claim check
+
+
+def run_qat(name, per_channel, lr):
     model = prepare_qat(name, per_channel).to(DEVICE)
-    hist = train(model, CFG["qat_epochs"], CFG["qat_lr"], CFG["qat_momentum"], CFG["qat_wd"],
+    hist = train(model, CFG["qat_epochs"], lr, CFG["qat_momentum"], CFG["qat_wd"],
                  CFG["qat_batch"], CFG["qat_amp"], epoch_hook=qat_epoch_hook, eval_fn=eval_fq)
     return model, hist
 
 
-def load_qat(name):
-    """Rebuild the prepared QAT model from disk, and the converted INT8 model (CPU)."""
+def load_qat(name, run=PRIMARY_QAT):
+    """Rebuild the prepared QAT model of one run from disk, and the converted INT8 model (CPU)."""
     d = mdir(name)
-    need(d / "qat_prepared.pt", d / "qat_metrics.json")
-    met = load_json(d / "qat_metrics.json")
+    need(d / f"{run}_prepared.pt", d / f"{run}_metrics.json")
+    met = load_json(d / f"{run}_metrics.json")
     prepared = prepare_qat(name, met["per_channel"])
-    prepared.load_state_dict(torch.load(d / "qat_prepared.pt", map_location="cpu"))
+    prepared.load_state_dict(torch.load(d / f"{run}_prepared.pt", map_location="cpu"))
     prepared.eval()
     for m in fake_quants(prepared):
         m.disable_observer()
@@ -788,27 +822,28 @@ def load_qat(name):
     return prepared, int8
 
 
-def stage6_qat(name):
+def stage6_qat(name, run):
     d = mdir(name)
     need(d / "fp32_onnx.json")
+    lr = QAT_RUNS[run]
     fp32_top1 = load_json(d / "fp32_onnx.json")["top1_onnx"]
     reset_gpu_peak()
     per_channel, fallback = False, None
-    model, hist = run_qat(name, per_channel=False)
+    model, hist = run_qat(name, per_channel=False, lr=lr)
     final = hist[-1]
     failed = math.isnan(final["loss"]) or final["test_top1"] < fp32_top1 - CFG["qat_fail_drop"]
     if failed and name == "mobilenet_v2":
-        save_json(dict(history=hist, fp32_top1=fp32_top1), d / "qat_per_tensor_failed_log.json")
+        save_json(dict(history=hist, fp32_top1=fp32_top1, lr=lr), d / f"{run}_per_tensor_failed_log.json")
         fallback = (f"per-tensor QAT ended at {final['test_top1']:.2f} top-1 (loss {final['loss']:.4f}), "
                     f"more than {CFG['qat_fail_drop']} points below FP32 {fp32_top1:.2f}: "
                     f"switched to per-channel weights")
         print("  [qat] " + fallback)
         per_channel = True
-        model, hist = run_qat(name, per_channel=True)
+        model, hist = run_qat(name, per_channel=True, lr=lr)
     peak = peak_gpu_mb()
     model.eval()
     fq_top1 = eval_fq(model)
-    torch.save(model.state_dict(), d / "qat_prepared.pt")
+    torch.save(model.state_dict(), d / f"{run}_prepared.pt")
 
     cpu_model = copy.deepcopy(model).cpu()
     for m in fake_quants(cpu_model):
@@ -816,46 +851,91 @@ def stage6_qat(name):
     torch.backends.quantized.engine = QENGINE
     int8 = convert_fx(cpu_model)
     int8_top1 = evaluate(int8, x_test, y_test, "cpu")
-    res = dict(per_channel=per_channel, fallback=fallback, qengine=QENGINE, epochs=CFG["qat_epochs"],
-               history=hist, top1_fakequant=fq_top1, top1_int8_torch_cpu=int8_top1,
-               drop_int8_torch=fp32_top1 - int8_top1, fp32_top1_onnx=fp32_top1,
+    res = dict(run=run, lr=lr, per_channel=per_channel, fallback=fallback, qengine=QENGINE,
+               epochs=CFG["qat_epochs"], history=hist, top1_fakequant=fq_top1, top1_int8_torch_cpu=int8_top1,
+               drop_int8_torch=fp32_top1 - int8_top1, drop_fakequant=fp32_top1 - fq_top1,
+               fp32_top1_onnx=fp32_top1,
                seconds_per_epoch=float(np.mean([h["seconds"] for h in hist])), peak_gpu_mem_mb=peak,
                n_weight_fq=len(fake_quants(model, torch.qint8)), n_act_fq=len(fake_quants(model, torch.quint8)))
-    print({k: res[k] for k in ["per_channel", "top1_fakequant", "top1_int8_torch_cpu", "drop_int8_torch"]})
-    save_json(res, d / "qat_metrics.json")  # written last: marks the stage as done
+    print({k: res[k] for k in ["run", "lr", "per_channel", "top1_fakequant", "top1_int8_torch_cpu"]})
+    save_json(res, d / f"{run}_metrics.json")  # written last: marks the stage as done
 
 
 for name in MODELS:
-    run_stage("qat", name, [mdir(name) / "qat_prepared.pt", mdir(name) / "qat_metrics.json"],
-              lambda: stage6_qat(name))
+    for run in QAT_RUNS:
+        run_stage(run, name, [mdir(name) / f"{run}_prepared.pt", mdir(name) / f"{run}_metrics.json"],
+                  lambda: stage6_qat(name, run))
 
 # %% [markdown]
-# ## Stage 7: QAT to ONNX, and op counts of the optimized graphs
-# (a) the fake-quant (prepared) model, expected to give QuantizeLinear/DequantizeLinear nodes;
-# (b) the converted INT8 model (expected to be fragile). Failures are kept as evidence.
+# ## Stage 7: QAT to ONNX, op counts, kernel check
+# (a) the fake-quant (prepared) model as QDQ. The exporter only accepts (quant_min, quant_max) in
+# (0, 127), (0, 255), (-128, 127), so the paper's weight range (-127, 127) is rejected. The
+# original error is kept in `results/logs/`, then the weight FakeQuantize quant_min is set to
+# -128 just for the export. Scale and zero point stay the same, so a weight only changes if its
+# integer value was below -127 (counted in `n_weight_ints_below_-127`), and the exported logits
+# are compared with the fake-quant model.
+# (b) the converted INT8 model.
 #
 # Then, for every ONNX file, ORT optimizes the graph (ORT_ENABLE_ALL) and saves it; counting
 # the op types shows whether integer kernels (QLinearConv etc.) are really used.
 
 # %%
-def stage7_export(name, which):
+def weight_modules(model):
+    return [m for m in model.modules() if hasattr(m, "weight_fake_quant")]
+
+
+def weight_scale(m):
+    """Scale of a module's weight FakeQuantize, shaped to broadcast over the weight."""
+    s = m.weight_fake_quant.scale.detach()
+    return s.view(-1, *[1] * (m.weight.dim() - 1))
+
+
+def set_weight_qrange(model, qmin, qmax):
+    for fq in fake_quants(model, torch.qint8):
+        fq.quant_min, fq.quant_max = qmin, qmax
+        fq.activation_post_process.quant_min, fq.activation_post_process.quant_max = qmin, qmax
+
+
+def stage7_export(name, run, which):
     d = mdir(name)
-    prepared, int8 = load_qat(name)
+    prepared, int8 = load_qat(name, run)
     model = prepared if which == "qdq" else int8
-    path = d / f"qat_{which}.onnx"
+    path = d / f"{run}_{which}.onnx"
+    info = {}
     try:
         export_onnx(model, path)
-        sess = ort_session(path)  # must also load in ORT
     except Exception:
-        (d / f"qat_{which}_export_error.txt").write_text(short_traceback())
+        tb = short_traceback()
+        (d / f"{run}_{which}_export_error.txt").write_text(tb)
         path.unlink(missing_ok=True)
-        raise
+        if which != "qdq":
+            raise
+        # Evidence of the original failure, then retry with quant_min = -128 for the weights.
+        (LOGS / f"{run}_export_qdq_original_{name}.txt").write_text(tb)
+        below = sum(int((torch.round(m.weight.detach() / weight_scale(m)) < -127).sum())
+                    for m in weight_modules(model))
+        set_weight_qrange(model, -128, 127)
+        export_onnx(model, path)
+        info = dict(original_export_failed=True,
+                    original_error=[l for l in tb.splitlines() if "Error" in l][-1][:400],
+                    weight_quant_min_patched=-128, **{"n_weight_ints_below_-127": below})
+    # Exported model vs torch model, on one test batch, through the exact (unoptimized) ORT path.
+    xb = preprocess(x_test[:64])
+    with torch.no_grad():
+        ref = model(xb).numpy()
+    so = ort.SessionOptions()
+    so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    out = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"]).run(None, {"input": xb.numpy()})[0]
+    info.update(max_abs_logit_diff_vs_torch=float(np.abs(out - ref).max()),
+                argmax_agreement_vs_torch=float((out.argmax(1) == ref.argmax(1)).mean()))
     acc = evaluate_onnx(path, x_test, y_test)
+    acc_exact = evaluate_onnx(path, x_test, y_test, exact=True)
     fp32 = load_json(d / "fp32_onnx.json")
-    res = dict(top1=acc, drop=fp32["top1_onnx"] - acc, size_bytes=path.stat().st_size,
-               size_ratio=path.stat().st_size / fp32["size_bytes"])
+    res = dict(run=run, top1=acc, drop=fp32["top1_onnx"] - acc, top1_exact=acc_exact,
+               drop_exact=fp32["top1_onnx"] - acc_exact, size_bytes=path.stat().st_size,
+               size_ratio=path.stat().st_size / fp32["size_bytes"], **info)
     print(res)
-    save_json(res, d / f"qat_{which}.json")
+    save_json(res, d / f"{run}_{which}.json")
 
 
 def op_counts(graph_path):
@@ -868,7 +948,7 @@ def summarize_ops(c):
     get = lambda *ks: sum(v for k, v in c.items() if k.split(":")[-1] in ks)
     return dict(int8_conv=get("QLinearConv", "ConvInteger"), float_conv=get("Conv", "FusedConv", "NhwcConv"),
                 quantize=get("QuantizeLinear"), dequantize=get("DequantizeLinear"),
-                int8_matmul=get("QLinearMatMul", "MatMulInteger", "QGemm"))
+                int8_matmul=get("QLinearMatMul", "MatMulInteger", "QGemm"), float_clip=get("Clip"))
 
 
 def stage7_ops(name):
@@ -886,41 +966,59 @@ def stage7_ops(name):
     save_json(out, d / "onnx_ops.json")
 
 
-def evaluate_onnx_opt(path, x, y, level):
-    so = ort.SessionOptions()
-    so.graph_optimization_level = level
-    sess = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"])
-    correct = 0
-    for xb, yb in batches(x, y, CFG["eval_batch"]):
-        correct += (sess.run(None, {"input": preprocess(xb).numpy()})[0].argmax(1) == yb.numpy()).sum()
-    return 100.0 * float(correct) / len(x)
-
-
 def stage7_kernel_check(name):
-    """Same INT8 ONNX file, two ways: with graph optimizations off, ORT runs the QDQ graph as
-    DequantizeLinear + float Conv (an exact float simulation of the quantized model); with
-    them on, it fuses to QLinearConv and runs integer kernels. A gap between the two means the
-    integer kernels themselves lose accuracy (e.g. int16 saturation without VNNI)."""
+    """Every INT8 ONNX file, two ways, on the scan subset: exact (graph optimizations off, ORT runs
+    DequantizeLinear + float ops) vs on-kernel (fused QLinearConv integer kernels). A gap means
+    the integer kernels themselves lose accuracy.
+
+    Extra test: the primary QAT model with its weights clamped to +-63 integer units (7-bit),
+    no retraining, converted and exported. With uint8 activations, the worst-case sum of two
+    products is 2*255*127 = 64770 for 8-bit weights and 2*255*63 = 32130 for 7-bit, against an
+    int16 maximum of 32767. If the 8-bit model loses accuracy on-kernel and the 7-bit one does
+    not, that points to int16 saturation in the u8 x s8 kernels."""
     d = mdir(name)
+    pair = dict(int16_max=2**15 - 1, worst_pair_sum_8bit=2 * 255 * 127, worst_pair_sum_7bit=2 * 255 * 63)
+    pair.update(overflows_8bit=pair["worst_pair_sum_8bit"] > pair["int16_max"],
+                overflows_7bit=pair["worst_pair_sum_7bit"] > pair["int16_max"])
+    try:
+        prepared, _ = load_qat(name, PRIMARY_QAT)
+        n_clamped = n_total = 0
+        with torch.no_grad():
+            for m in weight_modules(prepared):
+                lim = 63 * weight_scale(m)
+                n_clamped += int((m.weight.abs() > lim).sum())
+                n_total += m.weight.numel()
+                m.weight.copy_(torch.maximum(torch.minimum(m.weight, lim), -lim))
+        torch.backends.quantized.engine = QENGINE
+        export_onnx(convert_fx(copy.deepcopy(prepared)), d / f"{PRIMARY_QAT}_int8_w7clamp.onnx")
+        pair.update(w7clamp_fraction_of_weights_clamped=n_clamped / n_total)
+    except Exception:
+        pair["w7clamp_error"] = short_traceback().splitlines()[-1][:400]
     rows = []
     for p in sorted(d.glob("*.onnx")):
         if p.stem.startswith("fp32"):
             continue
-        sim = evaluate_onnx_opt(p, x_scan, y_scan, ort.GraphOptimizationLevel.ORT_DISABLE_ALL)
-        kern = evaluate_onnx_opt(p, x_scan, y_scan, ort.GraphOptimizationLevel.ORT_ENABLE_ALL)
-        rows.append(dict(variant=p.stem, top1_float_sim=sim, top1_int_kernels=kern,
-                         kernel_loss=sim - kern, n_scan=len(x_scan)))
+        exact = evaluate_onnx(p, x_scan, y_scan, exact=True)
+        kern = evaluate_onnx(p, x_scan, y_scan)
+        rows.append(dict(variant=p.stem, top1_exact=exact, top1_on_kernel=kern,
+                         kernel_loss=exact - kern, n_scan=len(x_scan)))
     df = pd.DataFrame(rows)
     print(df.to_string(index=False))
+    print(pair)
+    save_json(pair, d / "kernel_check.json")
     df.to_csv(d / "kernel_check.csv", index=False)
 
 
 for name in MODELS:
     d = mdir(name)
-    run_stage("qat_export_qdq", name, [d / "qat_qdq.onnx", d / "qat_qdq.json"], lambda: stage7_export(name, "qdq"))
-    run_stage("qat_export_int8", name, [d / "qat_int8.onnx", d / "qat_int8.json"], lambda: stage7_export(name, "int8"))
+    for run in QAT_RUNS:
+        run_stage(f"{run}_export_qdq", name, [d / f"{run}_qdq.onnx", d / f"{run}_qdq.json"],
+                  lambda: stage7_export(name, run, "qdq"))
+        run_stage(f"{run}_export_int8", name, [d / f"{run}_int8.onnx", d / f"{run}_int8.json"],
+                  lambda: stage7_export(name, run, "int8"))
     run_stage("onnx_ops", name, [d / "onnx_ops.json"], lambda: stage7_ops(name))
-    run_stage("kernel_check", name, [d / "kernel_check.csv"], lambda: stage7_kernel_check(name))
+    run_stage("kernel_check", name, [d / "kernel_check.csv", d / "kernel_check.json"],
+              lambda: stage7_kernel_check(name))
 
 # %% [markdown]
 # ## Stage 8: GPU INT8 evidence
@@ -930,11 +1028,9 @@ for name in MODELS:
 # %%
 def stage8_gpu(name):
     d = mdir(name)
-    res = dict(cuda_available=torch.cuda.is_available(),
-               peak_gpu_mem_mb_fp32_train=load_json(d / "fp32_metrics.json").get("peak_gpu_mem_mb")
-               if (d / "fp32_metrics.json").exists() else None,
-               peak_gpu_mem_mb_qat_train=load_json(d / "qat_metrics.json").get("peak_gpu_mem_mb")
-               if (d / "qat_metrics.json").exists() else None)
+    peak = lambda f: load_json(d / f).get("peak_gpu_mem_mb") if (d / f).exists() else None
+    res = dict(cuda_available=torch.cuda.is_available(), peak_gpu_mem_mb_fp32_train=peak("fp32_metrics.json"),
+               **{f"peak_gpu_mem_mb_{run}_train": peak(f"{run}_metrics.json") for run in QAT_RUNS})
     if not torch.cuda.is_available():
         res["result"] = "not tested: no CUDA device in this session"
     else:
@@ -965,7 +1061,7 @@ def bench_targets():
     out = []
     for name in MODELS:
         d = mdir(name)
-        for v in ["fp32"] + list(PTQ_VARIANTS) + ["qat_qdq", "qat_int8"]:
+        for v in ["fp32"] + list(PTQ_VARIANTS) + [f"{run}_{w}" for run in QAT_RUNS for w in ["qdq", "int8"]]:
             if (d / f"{v}.onnx").exists():
                 out.append((name, v, d / f"{v}.onnx"))
     return out
@@ -1050,7 +1146,12 @@ TIE = 0.5  # points
 
 
 def summary_rows():
+    """One row per model and variant. Two accuracies for every INT8 model:
+    top1 = on-kernel (normal ORT with integer kernels, or the converted PyTorch INT8 model);
+    top1_exact = exact (ORT with graph optimizations off, or the fake-quant PyTorch model)."""
     bench = pd.read_csv(RESULTS / "benchmark.csv") if (RESULTS / "benchmark.csv").exists() else None
+    cols = ["model", "variant", "backend", "top1", "drop", "top1_exact", "drop_exact",
+            "reduce_range", "qat_lr", "size_bytes", "size_ratio"]
     rows = []
     for name in MODELS:
         d = mdir(name)
@@ -1058,26 +1159,35 @@ def summary_rows():
             continue
         fp32 = load_json(d / "fp32_onnx.json")
         base = fp32["top1_onnx"]
-        add = lambda variant, backend, top1, size=None: rows.append(dict(
-            model=name, variant=variant, backend=backend, top1=top1,
-            drop=None if top1 is None else base - top1, size_bytes=size,
-            size_ratio=None if size is None else size / fp32["size_bytes"]))
-        add("fp32", "onnxruntime", base, fp32["size_bytes"])
+        sub = lambda a: None if a is None else base - a
+
+        def add(variant, backend, top1, top1_exact, size=None, reduce_range=None, qat_lr=None):
+            rows.append(dict(model=name, variant=variant, backend=backend, top1=top1, drop=sub(top1),
+                             top1_exact=top1_exact, drop_exact=sub(top1_exact), reduce_range=reduce_range,
+                             qat_lr=qat_lr, size_bytes=size,
+                             size_ratio=None if size is None else size / fp32["size_bytes"]))
+
+        add("fp32", "onnxruntime", base, base, fp32["size_bytes"])
         if (d / "fp32_metrics.json").exists():
-            add("fp32_torch", "torch", load_json(d / "fp32_metrics.json")["top1"])
+            t = load_json(d / "fp32_metrics.json")["top1"]
+            add("fp32_torch", "torch", t, t)
         for v in PTQ_VARIANTS:
             if (d / f"{v}.json").exists():
                 r = load_json(d / f"{v}.json")
-                add(v, "onnxruntime", r["top1"], r["size_bytes"])
-        if (d / "qat_metrics.json").exists():
-            q = load_json(d / "qat_metrics.json")
-            add("qat_fakequant_torch", "torch", q["top1_fakequant"])
-            add("qat_int8_torch", "torch", q["top1_int8_torch_cpu"])
-        for w in ["qdq", "int8"]:
-            if (d / f"qat_{w}.json").exists():
-                r = load_json(d / f"qat_{w}.json")
-                add(f"qat_{w}", "onnxruntime", r["top1"], r["size_bytes"])
-    df = pd.DataFrame(rows, columns=["model", "variant", "backend", "top1", "drop", "size_bytes", "size_ratio"])
+                add(v, "onnxruntime", r["top1"], r.get("top1_exact"), r["size_bytes"], r["reduce_range"])
+        for run, lr in QAT_RUNS.items():
+            if (d / f"{run}_metrics.json").exists():
+                q = load_json(d / f"{run}_metrics.json")
+                add(f"{run}_fakequant_torch", "torch", q["top1_fakequant"], q["top1_fakequant"],
+                    reduce_range=False, qat_lr=lr)
+                add(f"{run}_int8_torch", "torch", q["top1_int8_torch_cpu"], q["top1_fakequant"],
+                    reduce_range=False, qat_lr=lr)
+            for w in ["qdq", "int8"]:
+                if (d / f"{run}_{w}.json").exists():
+                    r = load_json(d / f"{run}_{w}.json")
+                    add(f"{run}_{w}", "onnxruntime", r["top1"], r.get("top1_exact"), r["size_bytes"],
+                        reduce_range=False, qat_lr=lr)
+    df = pd.DataFrame(rows, columns=cols)
     if bench is not None and len(df):
         df = df.merge(bench[["model", "variant", "median_ms", "p95_ms", "speedup_vs_fp32"]],
                       on=["model", "variant"], how="left")
@@ -1101,6 +1211,10 @@ def combine(*verdicts):
     return "tie" if "tie" in verdicts else "match"
 
 
+# Accuracy basis -> which drop column the claim uses.
+BASES = {"on_kernel": "drop", "exact": "drop_exact"}
+
+
 def claim_check(df):
     def val(model, variant, col="drop"):
         if col not in df.columns:  # e.g. no latency columns when the benchmark stage failed
@@ -1109,68 +1223,77 @@ def claim_check(df):
         return None if r.empty or pd.isna(r[col].iloc[0]) else float(r[col].iloc[0])
 
     M, R = "mobilenet_v2", "resnet18"
-    QAT = "qat_int8_torch"  # primary QAT number: converted INT8 model on CPU
+    QAT = f"{PRIMARY_QAT}_int8_torch"  # primary QAT row: converted INT8 (on-kernel), fake-quant (exact)
+    QAT_ONNX = [f"{PRIMARY_QAT}_qdq", f"{PRIMARY_QAT}_int8"]
     rows = []
-    add = lambda claim, model, measured, verdict: rows.append(dict(claim=claim, model=model,
-                                                                   measured=measured, verdict=verdict))
-    # M1: size
+
+    def add(claim, model, basis, measured, verdict):
+        rows.append(dict(claim=claim, model=model, basis=basis, measured=measured, verdict=verdict))
+
+    # M1: size. The QAT QDQ export stores float weights (+ QuantizeLinear on them), so it is not
+    # an INT8 file; it is listed in "measured" but left out of the verdict.
     for m in MODELS:
-        ratios = {v: val(m, v, "size_ratio") for v in list(PTQ_VARIANTS) + ["qat_qdq", "qat_int8"]}
+        ratios = {v: val(m, v, "size_ratio") for v in list(PTQ_VARIANTS) + [f"{PRIMARY_QAT}_int8"]}
         ratios = {k: v for k, v in ratios.items() if v is not None}
         worst = max(ratios.values()) if ratios else None
-        add("M1 INT8 size <= 0.30x FP32", m, json.dumps({k: round(v, 4) for k, v in ratios.items()}),
+        qdq = val(m, f"{PRIMARY_QAT}_qdq", "size_ratio")
+        add("M1 INT8 size <= 0.30x FP32", m, "file size",
+            json.dumps({k: round(v, 4) for k, v in ratios.items()}) +
+            f"; not in verdict (float weights stored): {PRIMARY_QAT}_qdq={qdq}",
             "n/a" if worst is None else ("match" if worst <= 0.30 else "gap"))
-    # M2
-    pt_m, qat_m, pt_r = val(M, "ptq_pt_minmax"), val(M, QAT), val(R, "ptq_pt_minmax")
-    d1 = None if None in (pt_m, qat_m) else pt_m - qat_m
-    d2 = None if None in (pt_m, pt_r) else pt_m - pt_r
-    add("M2 PTQ(per-tensor) drop - QAT drop >= 1 pt on MBv2, and R18 PTQ drop < MBv2 PTQ drop", M,
-        f"drop_ptq_pt_mbv2={pt_m}, drop_qat_mbv2={qat_m}, diff={d1}; drop_ptq_pt_r18={pt_r}, diff={d2}",
-        combine(compare(d1, need_at_least=1.0), compare(d2)))
-    # M3a
-    pc_m = val(M, "ptq_pc_minmax")
-    add("M3a per-channel drop < per-tensor drop", M, f"drop_pt={pt_m}, drop_pc={pc_m}",
+    # M2, on both bases; the _rr0 row compares 8-bit PTQ weights with the 8-bit QAT weights
+    for basis, col in BASES.items():
+        for pt in ["ptq_pt_minmax", "ptq_pt_minmax_rr0"]:
+            pt_m, qat_m, pt_r = val(M, pt, col), val(M, QAT, col), val(R, pt, col)
+            d1 = None if None in (pt_m, qat_m) else pt_m - qat_m
+            d2 = None if None in (pt_m, pt_r) else pt_m - pt_r
+            add(f"M2 PTQ(per-tensor) drop - QAT drop >= 1 pt on MBv2, and R18 PTQ drop < MBv2 PTQ drop [{pt}]",
+                M, basis, f"drop_{pt}_mbv2={pt_m}, drop_qat_mbv2={qat_m}, diff={d1}; "
+                          f"drop_{pt}_r18={pt_r}, diff={d2}",
+                combine(compare(d1, need_at_least=1.0), compare(d2)))
+    # M3a, M4: on-kernel numbers (as in the original plan)
+    pt_m, pc_m = val(M, "ptq_pt_minmax"), val(M, "ptq_pc_minmax")
+    add("M3a per-channel drop < per-tensor drop", M, "on_kernel", f"drop_pt={pt_m}, drop_pc={pc_m}",
         compare(None if None in (pt_m, pc_m) else pt_m - pc_m))
-    # M3b
     p = mdir(M) / "m3_check.json"
     if p.exists():
         c = load_json(p)
-        add("M3b >= 3 of top-5 range-ratio layers in top-10 sensitivity", M,
+        add("M3b >= 3 of top-5 range-ratio layers in top-10 sensitivity", M, "sensitivity scan",
             f"overlap={c['overlap']}, spearman(ratio, drop_pt)={c['spearman_ratio_vs_drop_per_tensor']:.3f}",
             "match" if c["overlap"] >= 3 else "gap")
     else:
-        add("M3b >= 3 of top-5 range-ratio layers in top-10 sensitivity", M, None, "n/a")
-    # M4
+        add("M3b >= 3 of top-5 range-ratio layers in top-10 sensitivity", M, "sensitivity scan", None, "n/a")
     others = {v: val(M, v) for v in ["ptq_pc_minmax_wclip", "ptq_pc_percentile", "ptq_pc_entropy"]}
     others = {k: v for k, v in others.items() if v is not None}
     best = min(others.values()) if others else None
-    add("M4 best of {wclip, percentile, entropy} drop < pc_minmax drop", M,
+    add("M4 best of {wclip, percentile, entropy} drop < pc_minmax drop", M, "on_kernel",
         f"drop_pc_minmax={pc_m}, " + ", ".join(f"{k}={v}" for k, v in others.items()),
         compare(None if None in (pc_m, best) else pc_m - best))
-    # M5 and E1a
-    for m in MODELS:
-        for qat_variant in [QAT, "qat_qdq", "qat_int8"]:
-            q = val(m, qat_variant)
+    # M5 and E1a, on both bases
+    for basis, col in BASES.items():
+        for m in MODELS:
+            for qat_variant in [QAT] + QAT_ONNX:
+                q = val(m, qat_variant, col)
+                if q is None and qat_variant != QAT:
+                    continue
+                ptqs = {v: val(m, v, col) for v in PTQ_VARIANTS}
+                diffs = [None if (q is None or d is None) else abs(d) - abs(q) for d in ptqs.values()]
+                add(f"M5 QAT closer to FP32 than every PTQ variant [{qat_variant}]", m, basis,
+                    f"|drop| qat={q}, ptq=" + json.dumps(ptqs), combine(*[compare(x) for x in diffs]))
+        for qat_variant in [QAT] + QAT_ONNX:
+            q = val(R, qat_variant, col)
             if q is None and qat_variant != QAT:
                 continue
-            ptqs = {v: val(m, v) for v in PTQ_VARIANTS}
-            diffs = [None if (q is None or d is None) else abs(d) - abs(q) for d in ptqs.values()]
-            add(f"M5 QAT closer to FP32 than every PTQ variant [{qat_variant}]", m,
-                f"|drop| qat={q}, ptq=" + json.dumps(ptqs), combine(*[compare(x) for x in diffs]))
-    for qat_variant in [QAT, "qat_qdq", "qat_int8"]:
-        q = val(R, qat_variant)
-        if q is None and qat_variant != QAT:
-            continue
-        add(f"E1a ResNet-18 QAT drop <= 2 pts [{qat_variant}]", R, f"drop={q}",
-            "n/a" if q is None else ("match" if q <= 2.0 else "gap"))
+            add(f"E1a ResNet-18 QAT drop <= 2 pts [{qat_variant}]", R, basis, f"drop={q}",
+                "n/a" if q is None else ("match" if q <= 2.0 else "gap"))
     # E2 / E3a: latency, verdict on ptq_pc_minmax and the QAT ONNX models that exported
     for m in MODELS:
-        for v in ["ptq_pc_minmax", "qat_qdq", "qat_int8"]:
+        for v in ["ptq_pc_minmax"] + QAT_ONNX:
             fp, iq = val(m, "fp32", "median_ms"), val(m, v, "median_ms")
             if iq is None and v != "ptq_pc_minmax":
                 continue
             red = None if None in (fp, iq) else 1 - iq / fp
-            add(f"E2/E3a INT8 latency >= 10% below FP32 [{v}]", m,
+            add(f"E2/E3a INT8 latency >= 10% below FP32 [{v}]", m, "latency",
                 f"fp32_median_ms={fp}, int8_median_ms={iq}, reduction={red}",
                 "n/a" if red is None else ("match" if red >= 0.10 else "gap"))
     return pd.DataFrame(rows)
@@ -1218,14 +1341,15 @@ def make_figures(df):
     plt.close(fig)
     # 3) accuracy bars
     if len(df):
-        piv = df.pivot_table(index="variant", columns="model", values="top1")
-        order = [v for v in ["fp32_torch", "fp32"] + list(PTQ_VARIANTS) +
-                 ["qat_fakequant_torch", "qat_int8_torch", "qat_qdq", "qat_int8"] if v in piv.index]
-        ax = piv.loc[order].plot.bar(figsize=(10, 4.5))
+        piv = df.pivot_table(index="variant", columns="model", values=["top1", "top1_exact"])
+        piv.columns = [f"{m} {'exact' if v == 'top1_exact' else 'on-kernel'}" for v, m in piv.columns]
+        piv = piv[sorted(piv.columns)]
+        order = [v for v in df.variant.unique() if v in piv.index]  # order of summary.csv
+        ax = piv.loc[order].plot.bar(figsize=(13, 5))
         lo = np.nanmin(piv.values)
         ax.set_ylim(max(0, lo - 5), 100)
         ax.set_ylabel("top-1 accuracy (%)")
-        ax.set_title("Top-1 per variant (CIFAR-10 test, %d images)" % len(x_test))
+        ax.set_title("Top-1 per variant, on-kernel and exact (CIFAR-10 test, %d images)" % len(x_test))
         plt.tight_layout()
         plt.savefig(FIGS / "accuracy_per_variant.png", dpi=150)
         plt.close()
