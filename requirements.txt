@@ -1,0 +1,12 @@
+# Pinned from the LOCAL smoke-test venv (Windows 11, Python 3.12.4, CPU-only torch wheel).
+# The Kaggle run uses Kaggle's preinstalled versions; after it, replace these lines with the
+# matching lines from results/pip_freeze.txt (see README, "Versions").
+# CPU wheel used locally: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+torchvision==0.29.2
+onnx==1.23.2
+onnxruntime==1.32.0
+numpy==2.5.4
+pandas==3.1.2
+matplotlib==3.11.2
+nbformat==5.11.1

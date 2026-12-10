@@ -1,0 +1,11 @@
+data/
+*.pt
+*.pth
+*.onnx
+*.zip
+results/**/*.onnx
+results/**/optimized/
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
