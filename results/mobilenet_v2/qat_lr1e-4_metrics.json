@@ -1,0 +1,43 @@
+{
+  "run": "qat_lr1e-4",
+  "lr": 0.0001,
+  "per_channel": false,
+  "fallback": null,
+  "qengine": "x86",
+  "epochs": 4,
+  "history": [
+    {
+      "epoch": 0,
+      "loss": 0.06159715212106705,
+      "test_top1": 95.15,
+      "seconds": 92.2
+    },
+    {
+      "epoch": 1,
+      "loss": 0.0628728683912754,
+      "test_top1": 94.77,
+      "seconds": 119.2
+    },
+    {
+      "epoch": 2,
+      "loss": 0.05933265660762787,
+      "test_top1": 94.79,
+      "seconds": 119.2
+    },
+    {
+      "epoch": 3,
+      "loss": 0.055352015500068664,
+      "test_top1": 95.04,
+      "seconds": 78.2
+    }
+  ],
+  "top1_fakequant": 95.04,
+  "top1_int8_torch_cpu": 95.08,
+  "drop_int8_torch": 0.12999999999999545,
+  "drop_fakequant": 0.1699999999999875,
+  "fp32_top1_onnx": 95.21,
+  "seconds_per_epoch": 102.2,
+  "peak_gpu_mem_mb": 2973.53857421875,
+  "n_weight_fq": 53,
+  "n_act_fq": 65
+}

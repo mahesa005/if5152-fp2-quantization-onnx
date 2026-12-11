@@ -1,0 +1,29 @@
+{
+  "n_conv": 52,
+  "n_scan": 2000,
+  "base_top1_scan": 95.35,
+  "top5_range_ratio": [
+    "features.1.conv.0.0",
+    "features.0.0",
+    "features.12.conv.1.0",
+    "features.17.conv.0.0",
+    "features.16.conv.1.0"
+  ],
+  "top10_drop_per_tensor": [
+    "features.1.conv.0.0",
+    "features.3.conv.2",
+    "features.0.0",
+    "features.2.conv.0.0",
+    "features.2.conv.2",
+    "features.3.conv.0.0",
+    "features.5.conv.0.0",
+    "features.5.conv.2",
+    "features.6.conv.0.0",
+    "features.6.conv.2"
+  ],
+  "overlap": 2,
+  "m3b_match": false,
+  "spearman_ratio_vs_drop_per_tensor": -0.06049839614125571,
+  "spearman_ratio_vs_drop_per_channel": -0.060215745355099645,
+  "spearman_outlier_vs_drop_per_tensor": 0.08091723660998364
+}

@@ -1,0 +1,14 @@
+{
+  "variant": "ptq_pt_minmax",
+  "top1": 95.1,
+  "drop": 0.10000000000000853,
+  "top1_exact": 95.11,
+  "drop_exact": 0.09000000000000341,
+  "size_bytes": 11238104,
+  "size_ratio": 0.25131274922511504,
+  "per_channel": false,
+  "calibrate_method": "CalibrationMethod.MinMax",
+  "reduce_range": true,
+  "n_calib": 200,
+  "wclip_stats": null
+}

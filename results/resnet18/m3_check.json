@@ -1,0 +1,29 @@
+{
+  "n_conv": 20,
+  "n_scan": 2000,
+  "base_top1_scan": 95.3,
+  "top5_range_ratio": [
+    "conv1",
+    "layer2.0.downsample.0",
+    "layer3.1.conv2",
+    "layer4.0.downsample.0",
+    "layer3.0.downsample.0"
+  ],
+  "top10_drop_per_tensor": [
+    "layer1.0.conv2",
+    "layer2.0.conv2",
+    "layer4.0.conv1",
+    "layer1.1.conv1",
+    "layer4.0.downsample.0",
+    "layer1.1.conv2",
+    "layer2.0.conv1",
+    "layer2.0.downsample.0",
+    "layer2.1.conv1",
+    "layer2.1.conv2"
+  ],
+  "overlap": 2,
+  "m3b_match": false,
+  "spearman_ratio_vs_drop_per_tensor": -0.1186432306601575,
+  "spearman_ratio_vs_drop_per_channel": 0.2742042485535409,
+  "spearman_outlier_vs_drop_per_tensor": 0.08898242299511813
+}

@@ -1,0 +1,41 @@
+{
+  "top1": 95.2,
+  "epochs": 5,
+  "history": [
+    {
+      "epoch": 0,
+      "loss": 0.42600409646034243,
+      "test_top1": 91.62,
+      "seconds": 25.1
+    },
+    {
+      "epoch": 1,
+      "loss": 0.19806763392448426,
+      "test_top1": 92.69,
+      "seconds": 24.8
+    },
+    {
+      "epoch": 2,
+      "loss": 0.12542727661609648,
+      "test_top1": 94.54,
+      "seconds": 24.8
+    },
+    {
+      "epoch": 3,
+      "loss": 0.08136633018136025,
+      "test_top1": 95.14,
+      "seconds": 24.8
+    },
+    {
+      "epoch": 4,
+      "loss": 0.06300644528388977,
+      "test_top1": 95.2,
+      "seconds": 24.8
+    }
+  ],
+  "seconds_per_epoch": 24.86,
+  "peak_gpu_mem_mb": 746.4091796875,
+  "amp": true,
+  "device": "cuda",
+  "n_test": 10000
+}

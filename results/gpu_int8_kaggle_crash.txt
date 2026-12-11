@@ -1,0 +1,15 @@
+Evidence for stage 8 (GPU INT8), copied from the Kaggle log of the full run
+(notebook mahesa005/if5152-fp2-track-e1, Tesla T4, torch 2.11.0+cu130).
+
+The stage tried to run the converted PyTorch INT8 model (convert_fx, engine x86) on CUDA.
+The whole Python kernel died; no Python exception was raised, so nothing could be caught.
+
+5809.3s    [ ok ] kernel_check/resnet18 in 201.3s
+5810.0s    [run ] gpu_int8/mobilenet_v2
+5813.0s    Kernel died while waiting for execute reply.
+5813.4s    ...
+5813.4s    nbclient.exceptions.DeadKernelError: Kernel died
+
+The remaining stages (benchmark, benchmark_torch, summary) were then run on the local laptop
+(Windows 11, AMD Ryzen 5 7535HS, torch 2.15.0+cpu, onnxruntime 1.32.0) on these Kaggle results;
+finished stages were skipped. gpu_int8.json in this folder comes from that local run (no CUDA).

@@ -1,0 +1,336 @@
+{
+  "fp32": {
+    "original": {
+      "Conv": 52,
+      "Constant": 70,
+      "Clip": 35,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "com.microsoft.nchwc:Conv": 52,
+      "com.microsoft.nchwc:GlobalAveragePool": 1,
+      "com.microsoft.nchwc:ReorderOutput": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 0,
+      "dequantize": 0,
+      "int8_matmul": 0,
+      "float_clip": 35
+    },
+    "optimized_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 0,
+      "dequantize": 0,
+      "int8_matmul": 0,
+      "float_clip": 0
+    }
+  },
+  "fp32_wclip": {
+    "original": {
+      "Conv": 52,
+      "Constant": 70,
+      "Clip": 35,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "com.microsoft.nchwc:Conv": 52,
+      "com.microsoft.nchwc:GlobalAveragePool": 1,
+      "com.microsoft.nchwc:ReorderOutput": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 0,
+      "dequantize": 0,
+      "int8_matmul": 0,
+      "float_clip": 35
+    },
+    "optimized_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 0,
+      "dequantize": 0,
+      "int8_matmul": 0,
+      "float_clip": 0
+    }
+  },
+  "ptq_pc_entropy": {
+    "original": {
+      "Constant": 70,
+      "DequantizeLinear": 172,
+      "QuantizeLinear": 66,
+      "Conv": 52,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "QuantizeLinear": 1,
+      "Transpose": 2,
+      "com.microsoft:QLinearConv": 52,
+      "com.microsoft:QLinearAdd": 10,
+      "com.microsoft:QLinearGlobalAveragePool": 1,
+      "Flatten": 1,
+      "com.microsoft:QGemm": 1,
+      "DequantizeLinear": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 66,
+      "dequantize": 172,
+      "int8_matmul": 0,
+      "float_clip": 0
+    },
+    "optimized_summary": {
+      "int8_conv": 52,
+      "float_conv": 0,
+      "quantize": 1,
+      "dequantize": 1,
+      "int8_matmul": 1,
+      "float_clip": 0
+    }
+  },
+  "ptq_pc_minmax": {
+    "original": {
+      "Constant": 70,
+      "DequantizeLinear": 172,
+      "QuantizeLinear": 66,
+      "Conv": 52,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "QuantizeLinear": 1,
+      "Transpose": 2,
+      "com.microsoft:QLinearConv": 52,
+      "com.microsoft:QLinearAdd": 10,
+      "com.microsoft:QLinearGlobalAveragePool": 1,
+      "Flatten": 1,
+      "com.microsoft:QGemm": 1,
+      "DequantizeLinear": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 66,
+      "dequantize": 172,
+      "int8_matmul": 0,
+      "float_clip": 0
+    },
+    "optimized_summary": {
+      "int8_conv": 52,
+      "float_conv": 0,
+      "quantize": 1,
+      "dequantize": 1,
+      "int8_matmul": 1,
+      "float_clip": 0
+    }
+  },
+  "ptq_pc_minmax_rr0": {
+    "original": {
+      "Constant": 70,
+      "DequantizeLinear": 172,
+      "QuantizeLinear": 66,
+      "Conv": 52,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "QuantizeLinear": 1,
+      "Transpose": 2,
+      "com.microsoft:QLinearConv": 52,
+      "com.microsoft:QLinearAdd": 10,
+      "com.microsoft:QLinearGlobalAveragePool": 1,
+      "Flatten": 1,
+      "com.microsoft:QGemm": 1,
+      "DequantizeLinear": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 66,
+      "dequantize": 172,
+      "int8_matmul": 0,
+      "float_clip": 0
+    },
+    "optimized_summary": {
+      "int8_conv": 52,
+      "float_conv": 0,
+      "quantize": 1,
+      "dequantize": 1,
+      "int8_matmul": 1,
+      "float_clip": 0
+    }
+  },
+  "ptq_pc_minmax_wclip": {
+    "original": {
+      "Constant": 70,
+      "DequantizeLinear": 172,
+      "QuantizeLinear": 66,
+      "Conv": 52,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "QuantizeLinear": 1,
+      "Transpose": 2,
+      "com.microsoft:QLinearConv": 52,
+      "com.microsoft:QLinearAdd": 10,
+      "com.microsoft:QLinearGlobalAveragePool": 1,
+      "Flatten": 1,
+      "com.microsoft:QGemm": 1,
+      "DequantizeLinear": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 66,
+      "dequantize": 172,
+      "int8_matmul": 0,
+      "float_clip": 0
+    },
+    "optimized_summary": {
+      "int8_conv": 52,
+      "float_conv": 0,
+      "quantize": 1,
+      "dequantize": 1,
+      "int8_matmul": 1,
+      "float_clip": 0
+    }
+  },
+  "ptq_pc_percentile": {
+    "original": {
+      "Constant": 70,
+      "DequantizeLinear": 172,
+      "QuantizeLinear": 66,
+      "Conv": 52,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "QuantizeLinear": 1,
+      "Transpose": 2,
+      "com.microsoft:QLinearConv": 52,
+      "com.microsoft:QLinearAdd": 10,
+      "com.microsoft:QLinearGlobalAveragePool": 1,
+      "Flatten": 1,
+      "com.microsoft:QGemm": 1,
+      "DequantizeLinear": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 66,
+      "dequantize": 172,
+      "int8_matmul": 0,
+      "float_clip": 0
+    },
+    "optimized_summary": {
+      "int8_conv": 52,
+      "float_conv": 0,
+      "quantize": 1,
+      "dequantize": 1,
+      "int8_matmul": 1,
+      "float_clip": 0
+    }
+  },
+  "ptq_pt_minmax": {
+    "original": {
+      "Constant": 70,
+      "DequantizeLinear": 172,
+      "QuantizeLinear": 66,
+      "Conv": 52,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "QuantizeLinear": 1,
+      "Transpose": 2,
+      "com.microsoft:QLinearConv": 52,
+      "com.microsoft:QLinearAdd": 10,
+      "com.microsoft:QLinearGlobalAveragePool": 1,
+      "Flatten": 1,
+      "com.microsoft:QGemm": 1,
+      "DequantizeLinear": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 66,
+      "dequantize": 172,
+      "int8_matmul": 0,
+      "float_clip": 0
+    },
+    "optimized_summary": {
+      "int8_conv": 52,
+      "float_conv": 0,
+      "quantize": 1,
+      "dequantize": 1,
+      "int8_matmul": 1,
+      "float_clip": 0
+    }
+  },
+  "ptq_pt_minmax_rr0": {
+    "original": {
+      "Constant": 70,
+      "DequantizeLinear": 172,
+      "QuantizeLinear": 66,
+      "Conv": 52,
+      "Add": 10,
+      "GlobalAveragePool": 1,
+      "Flatten": 1,
+      "Gemm": 1
+    },
+    "optimized": {
+      "QuantizeLinear": 1,
+      "Transpose": 2,
+      "com.microsoft:QLinearConv": 52,
+      "com.microsoft:QLinearAdd": 10,
+      "com.microsoft:QLinearGlobalAveragePool": 1,
+      "Flatten": 1,
+      "com.microsoft:QGemm": 1,
+      "DequantizeLinear": 1
+    },
+    "original_summary": {
+      "int8_conv": 0,
+      "float_conv": 52,
+      "quantize": 66,
+      "dequantize": 172,
+      "int8_matmul": 0,
+      "float_clip": 0
+    },
+    "optimized_summary": {
+      "int8_conv": 52,
+      "float_conv": 0,
+      "quantize": 1,
+      "dequantize": 1,
+      "int8_matmul": 1,
+      "float_clip": 0
+    }
+  }
+}

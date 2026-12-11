@@ -1,0 +1,7 @@
+{
+  "cuda_available": false,
+  "peak_gpu_mem_mb_fp32_train": 1644.7939453125,
+  "peak_gpu_mem_mb_qat_train": 2954.21435546875,
+  "peak_gpu_mem_mb_qat_lr1e-4_train": 2973.53857421875,
+  "result": "not tested: no CUDA device in this session"
+}

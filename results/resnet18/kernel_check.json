@@ -1,0 +1,8 @@
+{
+  "int16_max": 32767,
+  "worst_pair_sum_8bit": 64770,
+  "worst_pair_sum_7bit": 32130,
+  "overflows_8bit": true,
+  "overflows_7bit": false,
+  "w7clamp_error": "RuntimeError: 7-bit clamp test skipped: RUN_QAT_INT8_EXPORT = False"
+}

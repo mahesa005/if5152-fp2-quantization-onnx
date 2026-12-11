@@ -1,0 +1,14 @@
+{
+  "variant": "ptq_pc_entropy",
+  "top1": 94.94,
+  "drop": 0.269999999999996,
+  "top1_exact": 94.85,
+  "drop_exact": 0.35999999999999943,
+  "size_bytes": 2630967,
+  "size_ratio": 0.2948951892811484,
+  "per_channel": true,
+  "calibrate_method": "CalibrationMethod.Entropy",
+  "reduce_range": true,
+  "n_calib": 200,
+  "wclip_stats": null
+}

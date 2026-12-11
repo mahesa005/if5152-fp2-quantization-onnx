@@ -1,0 +1,327 @@
+{
+  "variant": "ptq_pc_minmax_wclip",
+  "top1": 94.7,
+  "drop": 0.5099999999999909,
+  "top1_exact": 94.74,
+  "drop_exact": 0.46999999999999886,
+  "size_bytes": 2630967,
+  "size_ratio": 0.2948951892811484,
+  "per_channel": true,
+  "calibrate_method": "CalibrationMethod.MinMax",
+  "reduce_range": true,
+  "n_calib": 200,
+  "wclip_stats": [
+    {
+      "layer": "features.0.0",
+      "threshold": 0.48276251554489136,
+      "max_abs_before": 0.5330791473388672,
+      "n_clipped": 1
+    },
+    {
+      "layer": "features.1.conv.0.0",
+      "threshold": 10.541836738586426,
+      "max_abs_before": 10.640605926513672,
+      "n_clipped": 1
+    },
+    {
+      "layer": "features.1.conv.1",
+      "threshold": 1.119773268699646,
+      "max_abs_before": 1.2570480108261108,
+      "n_clipped": 1
+    },
+    {
+      "layer": "features.2.conv.0.0",
+      "threshold": 0.49606961011886597,
+      "max_abs_before": 0.5219447016716003,
+      "n_clipped": 2
+    },
+    {
+      "layer": "features.2.conv.1.0",
+      "threshold": 9.75966739654541,
+      "max_abs_before": 11.26464557647705,
+      "n_clipped": 1
+    },
+    {
+      "layer": "features.2.conv.2",
+      "threshold": 0.7072833180427551,
+      "max_abs_before": 0.8015888333320618,
+      "n_clipped": 3
+    },
+    {
+      "layer": "features.3.conv.0.0",
+      "threshold": 0.36086732149124146,
+      "max_abs_before": 0.49158042669296265,
+      "n_clipped": 4
+    },
+    {
+      "layer": "features.3.conv.1.0",
+      "threshold": 5.808988094329834,
+      "max_abs_before": 7.754080772399902,
+      "n_clipped": 2
+    },
+    {
+      "layer": "features.3.conv.2",
+      "threshold": 0.9425904750823975,
+      "max_abs_before": 1.3143123388290405,
+      "n_clipped": 4
+    },
+    {
+      "layer": "features.4.conv.0.0",
+      "threshold": 0.2753106951713562,
+      "max_abs_before": 0.3454205393791199,
+      "n_clipped": 4
+    },
+    {
+      "layer": "features.4.conv.1.0",
+      "threshold": 4.562891960144043,
+      "max_abs_before": 5.888978004455566,
+      "n_clipped": 2
+    },
+    {
+      "layer": "features.4.conv.2",
+      "threshold": 0.6561226844787598,
+      "max_abs_before": 0.8136121034622192,
+      "n_clipped": 5
+    },
+    {
+      "layer": "features.5.conv.0.0",
+      "threshold": 0.1719592660665512,
+      "max_abs_before": 0.2178315371274948,
+      "n_clipped": 7
+    },
+    {
+      "layer": "features.5.conv.1.0",
+      "threshold": 4.665468692779541,
+      "max_abs_before": 6.153940200805664,
+      "n_clipped": 2
+    },
+    {
+      "layer": "features.5.conv.2",
+      "threshold": 0.7465652227401733,
+      "max_abs_before": 0.9109376668930054,
+      "n_clipped": 7
+    },
+    {
+      "layer": "features.6.conv.0.0",
+      "threshold": 0.12320364266633987,
+      "max_abs_before": 0.14841856062412262,
+      "n_clipped": 7
+    },
+    {
+      "layer": "features.6.conv.1.0",
+      "threshold": 3.756117820739746,
+      "max_abs_before": 4.130092620849609,
+      "n_clipped": 2
+    },
+    {
+      "layer": "features.6.conv.2",
+      "threshold": 0.7739128470420837,
+      "max_abs_before": 1.0201780796051025,
+      "n_clipped": 7
+    },
+    {
+      "layer": "features.7.conv.0.0",
+      "threshold": 0.16730596125125885,
+      "max_abs_before": 0.2187153548002243,
+      "n_clipped": 7
+    },
+    {
+      "layer": "features.7.conv.1.0",
+      "threshold": 1.8257170915603638,
+      "max_abs_before": 1.9640816450119019,
+      "n_clipped": 2
+    },
+    {
+      "layer": "features.7.conv.2",
+      "threshold": 0.5097853541374207,
+      "max_abs_before": 0.5982521176338196,
+      "n_clipped": 13
+    },
+    {
+      "layer": "features.8.conv.0.0",
+      "threshold": 0.11922775208950043,
+      "max_abs_before": 0.21333155035972595,
+      "n_clipped": 25
+    },
+    {
+      "layer": "features.8.conv.1.0",
+      "threshold": 3.8196661472320557,
+      "max_abs_before": 4.81655740737915,
+      "n_clipped": 4
+    },
+    {
+      "layer": "features.8.conv.2",
+      "threshold": 0.48055481910705566,
+      "max_abs_before": 0.7095792293548584,
+      "n_clipped": 25
+    },
+    {
+      "layer": "features.9.conv.0.0",
+      "threshold": 0.08579721301794052,
+      "max_abs_before": 0.12253790348768234,
+      "n_clipped": 25
+    },
+    {
+      "layer": "features.9.conv.1.0",
+      "threshold": 5.140140533447266,
+      "max_abs_before": 7.5843095779418945,
+      "n_clipped": 4
+    },
+    {
+      "layer": "features.9.conv.2",
+      "threshold": 0.43394985795021057,
+      "max_abs_before": 0.8518213033676147,
+      "n_clipped": 25
+    },
+    {
+      "layer": "features.10.conv.0.0",
+      "threshold": 0.0770011767745018,
+      "max_abs_before": 0.11284878104925156,
+      "n_clipped": 25
+    },
+    {
+      "layer": "features.10.conv.1.0",
+      "threshold": 4.140668869018555,
+      "max_abs_before": 5.910958766937256,
+      "n_clipped": 4
+    },
+    {
+      "layer": "features.10.conv.2",
+      "threshold": 0.40803176164627075,
+      "max_abs_before": 0.8240001201629639,
+      "n_clipped": 25
+    },
+    {
+      "layer": "features.11.conv.0.0",
+      "threshold": 0.09031186252832413,
+      "max_abs_before": 0.1456570029258728,
+      "n_clipped": 25
+    },
+    {
+      "layer": "features.11.conv.1.0",
+      "threshold": 4.082088947296143,
+      "max_abs_before": 5.839295864105225,
+      "n_clipped": 4
+    },
+    {
+      "layer": "features.11.conv.2",
+      "threshold": 0.30375468730926514,
+      "max_abs_before": 0.5515535473823547,
+      "n_clipped": 37
+    },
+    {
+      "layer": "features.12.conv.0.0",
+      "threshold": 0.11138489097356796,
+      "max_abs_before": 0.16681519150733948,
+      "n_clipped": 56
+    },
+    {
+      "layer": "features.12.conv.1.0",
+      "threshold": 10.901996612548828,
+      "max_abs_before": 36.10755920410156,
+      "n_clipped": 6
+    },
+    {
+      "layer": "features.12.conv.2",
+      "threshold": 0.33833634853363037,
+      "max_abs_before": 0.4724881947040558,
+      "n_clipped": 56
+    },
+    {
+      "layer": "features.13.conv.0.0",
+      "threshold": 0.0912153497338295,
+      "max_abs_before": 0.16440220177173615,
+      "n_clipped": 56
+    },
+    {
+      "layer": "features.13.conv.1.0",
+      "threshold": 4.954786777496338,
+      "max_abs_before": 6.541817665100098,
+      "n_clipped": 6
+    },
+    {
+      "layer": "features.13.conv.2",
+      "threshold": 0.4506838321685791,
+      "max_abs_before": 1.2945188283920288,
+      "n_clipped": 56
+    },
+    {
+      "layer": "features.14.conv.0.0",
+      "threshold": 0.1079329401254654,
+      "max_abs_before": 0.1764652580022812,
+      "n_clipped": 56
+    },
+    {
+      "layer": "features.14.conv.1.0",
+      "threshold": 2.425966262817383,
+      "max_abs_before": 3.194103717803955,
+      "n_clipped": 6
+    },
+    {
+      "layer": "features.14.conv.2",
+      "threshold": 0.19697225093841553,
+      "max_abs_before": 0.3283330798149109,
+      "n_clipped": 93
+    },
+    {
+      "layer": "features.15.conv.0.0",
+      "threshold": 0.13186399638652802,
+      "max_abs_before": 0.30251559615135193,
+      "n_clipped": 154
+    },
+    {
+      "layer": "features.15.conv.1.0",
+      "threshold": 4.591817855834961,
+      "max_abs_before": 5.930327415466309,
+      "n_clipped": 9
+    },
+    {
+      "layer": "features.15.conv.2",
+      "threshold": 0.20449542999267578,
+      "max_abs_before": 0.3420076370239258,
+      "n_clipped": 154
+    },
+    {
+      "layer": "features.16.conv.0.0",
+      "threshold": 0.09728351980447769,
+      "max_abs_before": 0.19866473972797394,
+      "n_clipped": 154
+    },
+    {
+      "layer": "features.16.conv.1.0",
+      "threshold": 4.086777687072754,
+      "max_abs_before": 6.30864143371582,
+      "n_clipped": 9
+    },
+    {
+      "layer": "features.16.conv.2",
+      "threshold": 0.28878235816955566,
+      "max_abs_before": 0.5529513359069824,
+      "n_clipped": 154
+    },
+    {
+      "layer": "features.17.conv.0.0",
+      "threshold": 0.06313176453113556,
+      "max_abs_before": 0.13546495139598846,
+      "n_clipped": 154
+    },
+    {
+      "layer": "features.17.conv.1.0",
+      "threshold": 3.729552984237671,
+      "max_abs_before": 7.939838409423828,
+      "n_clipped": 9
+    },
+    {
+      "layer": "features.17.conv.2",
+      "threshold": 0.23930756747722626,
+      "max_abs_before": 0.3604678511619568,
+      "n_clipped": 308
+    },
+    {
+      "layer": "features.18.0",
+      "threshold": 1.0983152389526367,
+      "max_abs_before": 1.9888368844985962,
+      "n_clipped": 410
+    }
+  ]
+}

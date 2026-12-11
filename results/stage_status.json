@@ -1,0 +1,186 @@
+{
+  "env/all": {
+    "ok": true,
+    "seconds": 1.4
+  },
+  "fp32_train/mobilenet_v2": {
+    "ok": true,
+    "seconds": 190.1
+  },
+  "fp32_train/resnet18": {
+    "ok": true,
+    "seconds": 147.2
+  },
+  "fold_export/mobilenet_v2": {
+    "ok": true,
+    "seconds": 113.7
+  },
+  "fold_export/resnet18": {
+    "ok": true,
+    "seconds": 163.5
+  },
+  "ptq_pt_minmax/mobilenet_v2": {
+    "ok": true,
+    "seconds": 85.0
+  },
+  "ptq_pc_minmax/mobilenet_v2": {
+    "ok": true,
+    "seconds": 87.4
+  },
+  "ptq_pc_percentile/mobilenet_v2": {
+    "ok": true,
+    "seconds": 98.9
+  },
+  "ptq_pc_entropy/mobilenet_v2": {
+    "ok": true,
+    "seconds": 97.4
+  },
+  "ptq_pc_minmax_wclip/mobilenet_v2": {
+    "ok": true,
+    "seconds": 86.5
+  },
+  "ptq_pt_minmax_rr0/mobilenet_v2": {
+    "ok": true,
+    "seconds": 84.0
+  },
+  "ptq_pc_minmax_rr0/mobilenet_v2": {
+    "ok": true,
+    "seconds": 85.7
+  },
+  "ptq_pt_minmax/resnet18": {
+    "ok": true,
+    "seconds": 150.5
+  },
+  "ptq_pc_minmax/resnet18": {
+    "ok": true,
+    "seconds": 152.3
+  },
+  "ptq_pc_percentile/resnet18": {
+    "ok": true,
+    "seconds": 155.1
+  },
+  "ptq_pc_entropy/resnet18": {
+    "ok": true,
+    "seconds": 157.2
+  },
+  "ptq_pc_minmax_wclip/resnet18": {
+    "ok": true,
+    "seconds": 151.3
+  },
+  "ptq_pt_minmax_rr0/resnet18": {
+    "ok": true,
+    "seconds": 150.0
+  },
+  "ptq_pc_minmax_rr0/resnet18": {
+    "ok": true,
+    "seconds": 150.7
+  },
+  "weights/mobilenet_v2": {
+    "ok": true,
+    "seconds": 0.4
+  },
+  "weights/resnet18": {
+    "ok": true,
+    "seconds": 0.5
+  },
+  "sensitivity/mobilenet_v2": {
+    "ok": true,
+    "seconds": 59.4
+  },
+  "sensitivity/resnet18": {
+    "ok": true,
+    "seconds": 36.4
+  },
+  "qat/mobilenet_v2": {
+    "ok": true,
+    "seconds": 466.1
+  },
+  "qat_lr1e-4/mobilenet_v2": {
+    "ok": true,
+    "seconds": 462.6
+  },
+  "qat/resnet18": {
+    "ok": true,
+    "seconds": 361.8
+  },
+  "qat_lr1e-4/resnet18": {
+    "ok": true,
+    "seconds": 362.0
+  },
+  "qat_export_qdq/mobilenet_v2": {
+    "ok": false,
+    "seconds": 0.2,
+    "log": "C:\\Users\\Mahesa\\fp2-work\\kaggle_full_run\\results\\logs\\qat_export_qdq_mobilenet_v2.txt"
+  },
+  "qat_export_int8/mobilenet_v2": {
+    "ok": false,
+    "seconds": 0.0,
+    "log": "C:\\Users\\Mahesa\\fp2-work\\kaggle_full_run\\results\\logs\\qat_export_int8_mobilenet_v2.txt"
+  },
+  "qat_lr1e-4_export_qdq/mobilenet_v2": {
+    "ok": false,
+    "seconds": 0.0,
+    "log": "C:\\Users\\Mahesa\\fp2-work\\kaggle_full_run\\results\\logs\\qat_lr1e-4_export_qdq_mobilenet_v2.txt"
+  },
+  "qat_lr1e-4_export_int8/mobilenet_v2": {
+    "ok": false,
+    "seconds": 0.0,
+    "log": "C:\\Users\\Mahesa\\fp2-work\\kaggle_full_run\\results\\logs\\qat_lr1e-4_export_int8_mobilenet_v2.txt"
+  },
+  "onnx_ops/mobilenet_v2": {
+    "ok": true,
+    "seconds": 0.5
+  },
+  "kernel_check/mobilenet_v2": {
+    "ok": true,
+    "seconds": 114.6
+  },
+  "qat_export_qdq/resnet18": {
+    "ok": false,
+    "seconds": 0.0,
+    "log": "C:\\Users\\Mahesa\\fp2-work\\kaggle_full_run\\results\\logs\\qat_export_qdq_resnet18.txt"
+  },
+  "qat_export_int8/resnet18": {
+    "ok": false,
+    "seconds": 0.0,
+    "log": "C:\\Users\\Mahesa\\fp2-work\\kaggle_full_run\\results\\logs\\qat_export_int8_resnet18.txt"
+  },
+  "qat_lr1e-4_export_qdq/resnet18": {
+    "ok": false,
+    "seconds": 0.0,
+    "log": "C:\\Users\\Mahesa\\fp2-work\\kaggle_full_run\\results\\logs\\qat_lr1e-4_export_qdq_resnet18.txt"
+  },
+  "qat_lr1e-4_export_int8/resnet18": {
+    "ok": false,
+    "seconds": 0.0,
+    "log": "C:\\Users\\Mahesa\\fp2-work\\kaggle_full_run\\results\\logs\\qat_lr1e-4_export_int8_resnet18.txt"
+  },
+  "onnx_ops/resnet18": {
+    "ok": true,
+    "seconds": 0.8
+  },
+  "kernel_check/resnet18": {
+    "ok": true,
+    "seconds": 201.3
+  },
+  "gpu_int8/mobilenet_v2": {
+    "ok": true,
+    "seconds": 0.0
+  },
+  "gpu_int8/resnet18": {
+    "ok": true,
+    "seconds": 0.0
+  },
+  "benchmark/all": {
+    "ok": true,
+    "seconds": 49.4
+  },
+  "benchmark_torch/all": {
+    "ok": true,
+    "seconds": 35.7
+  },
+  "summary/all": {
+    "ok": true,
+    "seconds": 2.0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "variant": "ptq_pc_percentile",
+  "top1": 95.06,
+  "drop": 0.14000000000000057,
+  "top1_exact": 95.06,
+  "drop_exact": 0.14000000000000057,
+  "size_bytes": 11301311,
+  "size_ratio": 0.2527262194101455,
+  "per_channel": true,
+  "calibrate_method": "CalibrationMethod.Percentile",
+  "reduce_range": true,
+  "n_calib": 200,
+  "wclip_stats": null
+}

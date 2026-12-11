@@ -1,0 +1,8 @@
+variant,top1_exact,top1_on_kernel,kernel_loss,n_scan
+ptq_pc_entropy,95.35,95.3,0.04999999999999716,2000
+ptq_pc_minmax,95.35,95.3,0.04999999999999716,2000
+ptq_pc_minmax_rr0,95.35,95.0,0.3499999999999943,2000
+ptq_pc_minmax_wclip,94.35,94.35,0.0,2000
+ptq_pc_percentile,95.25,95.3,-0.04999999999999716,2000
+ptq_pt_minmax,95.05,95.05,0.0,2000
+ptq_pt_minmax_rr0,95.15,95.0,0.15000000000000568,2000

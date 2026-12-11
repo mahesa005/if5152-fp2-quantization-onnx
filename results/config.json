@@ -1,0 +1,43 @@
+{
+  "SMOKE": false,
+  "MODELS": [
+    "mobilenet_v2",
+    "resnet18"
+  ],
+  "SEED": 42,
+  "CFG": {
+    "img_size": 128,
+    "n_train": 50000,
+    "n_test": 10000,
+    "n_calib": 200,
+    "n_scan": 2000,
+    "fp32_epochs": 5,
+    "fp32_batch": 128,
+    "fp32_lr": 0.01,
+    "fp32_momentum": 0.9,
+    "fp32_wd": 0.0005,
+    "fp32_amp": true,
+    "qat_epochs": 4,
+    "qat_batch": 128,
+    "qat_momentum": 0.9,
+    "qat_wd": 0.0005,
+    "qat_amp": false,
+    "qat_runs": {
+      "qat": 0.001,
+      "qat_lr1e-4": 0.0001
+    },
+    "qat_fail_drop": 10.0,
+    "wclip_percentile": 99.9,
+    "calib_percentile": 99.999,
+    "bench_warmup": 50,
+    "bench_rounds": 5,
+    "bench_runs": 100,
+    "eval_batch": 250
+  },
+  "CHANGES": [],
+  "RUN_BENCH_4_THREADS": false,
+  "RUN_BENCH_TORCH": true,
+  "RUN_QAT_QDQ_EXPORT": false,
+  "RUN_QAT_INT8_EXPORT": false,
+  "STAGE_TIMEOUT_S": 1200
+}

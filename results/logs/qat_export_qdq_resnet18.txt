@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "C:\Users\Mahesa\AppData\Local\Temp\ipykernel_30628\2232676644.py", line 82, in run_stage
+    run_with_timeout(fn, timeout, LOGS / f"{stage}_{model_name}_stacks.txt")
+  File "C:\Users\Mahesa\AppData\Local\Temp\ipykernel_30628\2232676644.py", line 61, in run_with_timeout
+    raise box["exc"]
+  File "C:\Users\Mahesa\AppData\Local\Temp\ipykernel_30628\2232676644.py", line 48, in target
+    fn()
+  File "C:\Users\Mahesa\AppData\Local\Temp\ipykernel_30628\1105052907.py", line 136, in <lambda>
+    qdq_fn = lambda: skip_stage("skipped: RUN_QAT_QDQ_EXPORT = False (this export hung on Kaggle)")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Mahesa\AppData\Local\Temp\ipykernel_30628\2232676644.py", line 37, in skip_stage
+    raise RuntimeError(reason)
+RuntimeError: skipped: RUN_QAT_QDQ_EXPORT = False (this export hung on Kaggle)

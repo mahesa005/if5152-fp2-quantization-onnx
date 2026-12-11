@@ -1,0 +1,9 @@
+{
+  "fold_max_abs_diff": 1.71661376953125e-05,
+  "fold_ok": true,
+  "onnx_max_abs_diff": 9.5367431640625e-06,
+  "onnx_ok": true,
+  "top1_torch_folded": 95.2,
+  "top1_onnx": 95.2,
+  "size_bytes": 44717604
+}
