@@ -37,6 +37,10 @@ SMOKE = True                       # True = tiny run to check the pipeline; Fals
 MODELS = ["mobilenet_v2", "resnet18"]
 SEED = 42
 
+# Export the fake-quant QAT model to ONNX (stage 7a). On Kaggle (torch x86 build) this export
+# hung for hours twice, in the smoke run and in the full run; set False to skip it.
+RUN_QAT_QDQ_EXPORT = False
+
 # Optional extras (spec section 2), off by default.
 RUN_BENCH_4_THREADS = False        # extra benchmark with 4 intra-op threads
 RUN_BENCH_TORCH = True             # torch CPU FP32 vs converted INT8 (cheap, helps explain E2)
@@ -145,7 +149,8 @@ print("device:", DEVICE, "| smoke:", SMOKE, "| results:", RESULTS)
 
 (RESULTS / "config.json").write_text(json.dumps(
     dict(SMOKE=SMOKE, MODELS=MODELS, SEED=SEED, CFG=CFG, CHANGES=CHANGES,
-         RUN_BENCH_4_THREADS=RUN_BENCH_4_THREADS, RUN_BENCH_TORCH=RUN_BENCH_TORCH), indent=2))
+         RUN_BENCH_4_THREADS=RUN_BENCH_4_THREADS, RUN_BENCH_TORCH=RUN_BENCH_TORCH,
+         RUN_QAT_QDQ_EXPORT=RUN_QAT_QDQ_EXPORT, STAGE_TIMEOUT_S=STAGE_TIMEOUT_S), indent=2))
 
 # %% [markdown]
 # ## Helpers: seeding, json, stage runner
@@ -1080,7 +1085,9 @@ for name in MODELS:
     for run in QAT_RUNS:
         # If one QDQ export hung, the next ones would most likely hang too: skip them.
         qdq_hung = [s for s in TIMED_OUT if "_export_qdq_" in s]
-        if qdq_hung:
+        if not RUN_QAT_QDQ_EXPORT:
+            qdq_fn = lambda: skip_stage("skipped: RUN_QAT_QDQ_EXPORT = False (this export hung on Kaggle)")
+        elif qdq_hung:
             qdq_fn = lambda: skip_stage(f"skipped: an earlier QDQ export hung, see {qdq_hung[0]}")
         else:
             qdq_fn = lambda: stage7_export(name, run, "qdq")
