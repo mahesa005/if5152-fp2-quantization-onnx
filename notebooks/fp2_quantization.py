@@ -40,6 +40,10 @@ SEED = 42
 # Export the fake-quant QAT model to ONNX (stage 7a). On Kaggle (torch x86 build) this export
 # hung for hours twice, in the smoke run and in the full run; set False to skip it.
 RUN_QAT_QDQ_EXPORT = False
+# Same for the other QAT exports (converted INT8 model, 7-bit clamp test in the kernel check).
+# They use the same torch exporter; off, so the full run cannot get stuck there. They are tested
+# separately, in killable subprocesses, by notebooks/export_smoke.ipynb.
+RUN_QAT_INT8_EXPORT = False
 
 # Optional extras (spec section 2), off by default.
 RUN_BENCH_4_THREADS = False        # extra benchmark with 4 intra-op threads
@@ -150,7 +154,7 @@ print("device:", DEVICE, "| smoke:", SMOKE, "| results:", RESULTS)
 (RESULTS / "config.json").write_text(json.dumps(
     dict(SMOKE=SMOKE, MODELS=MODELS, SEED=SEED, CFG=CFG, CHANGES=CHANGES,
          RUN_BENCH_4_THREADS=RUN_BENCH_4_THREADS, RUN_BENCH_TORCH=RUN_BENCH_TORCH,
-         RUN_QAT_QDQ_EXPORT=RUN_QAT_QDQ_EXPORT, STAGE_TIMEOUT_S=STAGE_TIMEOUT_S), indent=2))
+         RUN_QAT_QDQ_EXPORT=RUN_QAT_QDQ_EXPORT, RUN_QAT_INT8_EXPORT=RUN_QAT_INT8_EXPORT, STAGE_TIMEOUT_S=STAGE_TIMEOUT_S), indent=2))
 
 # %% [markdown]
 # ## Helpers: seeding, json, stage runner
@@ -1052,6 +1056,8 @@ def stage7_kernel_check(name):
     pair.update(overflows_8bit=pair["worst_pair_sum_8bit"] > pair["int16_max"],
                 overflows_7bit=pair["worst_pair_sum_7bit"] > pair["int16_max"])
     try:
+        if not RUN_QAT_INT8_EXPORT:
+            raise RuntimeError("7-bit clamp test skipped: RUN_QAT_INT8_EXPORT = False")
         prepared, _ = load_qat(name, PRIMARY_QAT)
         n_clamped = n_total = 0
         with torch.no_grad():
@@ -1093,8 +1099,12 @@ for name in MODELS:
             qdq_fn = lambda: stage7_export(name, run, "qdq")
         run_stage(f"{run}_export_qdq", name, [d / f"{run}_qdq.onnx", d / f"{run}_qdq.json"],
                   qdq_fn, timeout=STAGE_TIMEOUT_S)
+        if RUN_QAT_INT8_EXPORT:
+            int8_fn = lambda: stage7_export(name, run, "int8")
+        else:
+            int8_fn = lambda: skip_stage("skipped: RUN_QAT_INT8_EXPORT = False (see export_smoke.ipynb)")
         run_stage(f"{run}_export_int8", name, [d / f"{run}_int8.onnx", d / f"{run}_int8.json"],
-                  lambda: stage7_export(name, run, "int8"), timeout=STAGE_TIMEOUT_S)
+                  int8_fn, timeout=STAGE_TIMEOUT_S)
     run_stage("onnx_ops", name, [d / "onnx_ops.json"], lambda: stage7_ops(name), timeout=STAGE_TIMEOUT_S)
     run_stage("kernel_check", name, [d / "kernel_check.csv", d / "kernel_check.json"],
               lambda: stage7_kernel_check(name), timeout=STAGE_TIMEOUT_S)

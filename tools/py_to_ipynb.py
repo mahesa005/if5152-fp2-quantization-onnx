@@ -7,9 +7,11 @@ from pathlib import Path
 
 import nbformat
 
+import sys
+
 root = Path(__file__).resolve().parent.parent
-src = root / "notebooks" / "fp2_quantization.py"
-dst = root / "notebooks" / "fp2_quantization.ipynb"
+src = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "notebooks" / "fp2_quantization.py"
+dst = src.with_suffix(".ipynb")
 
 cells, kind, lines = [], None, []
 
