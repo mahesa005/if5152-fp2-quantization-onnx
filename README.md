@@ -30,6 +30,7 @@ requirements.txt                   versions of the Kaggle run (local versions in
 | --- | --- | --- |
 | 0-7: env audit, FP32 fine-tune, BN fold + FP32 ONNX, 7 PTQ variants, weight analysis, sensitivity scan, 2 QAT runs per model, op counts, kernel check | Kaggle, Tesla T4 GPU, 4-core Xeon @ 2.00GHz without VNNI, torch 2.11.0+cu130, ORT 1.32.0 | `SMOKE = False`; the QAT ONNX export stages were switched off (see below) and show as "skipped" in `stage_status.json` |
 | 8: GPU INT8 | Kaggle | running the converted INT8 model on CUDA killed the Python kernel; evidence in `results/gpu_int8_kaggle_crash.txt` |
+| QAT to ONNX (`qat_export.ipynb`): export, accuracy, op counts, latency of the QAT models | local laptop, on the full-run models | `results/qat_export/`; a Kaggle run of it used the smoke models by mistake and is kept only for its export status (`results/qat_export_kaggle_smoke_input/`) |
 | 9-10: ORT and torch latency benchmark, summary, claim check, figures | local laptop (Windows 11, AMD Ryzen 5 7535HS, torch 2.15.0+cpu, ORT 1.32.0) on the Kaggle results | finished stages were skipped; `results/lscpu_benchmark.txt` names the benchmark CPU; `results/config_kaggle.json` and `data_indices_kaggle.json` are the Kaggle originals |
 
 QAT to ONNX: on Kaggle the export of the fake-quant QAT model hung for hours (twice, at the same
@@ -109,8 +110,12 @@ including the CIFAR-10 download.
 - torch 2.15 on Windows only has the `onednn` quantized engine (Kaggle's torch 2.11 has x86,
   fbgemm, onednn, qnnpack); `torch.ao.quantization` FX QAT is deprecated but works.
 - The exporter rejects the paper's weight range: "ONNX allows only (0, 127), (0, 255) and
-  (-128, 127). Got (-127, 127)". With quant_min = -128 the export works on Windows and hangs on
-  Kaggle.
+  (-128, 127). Got (-127, 127)". With quant_min = -128 the export works. It hung twice inside the
+  long Kaggle notebook process, but in a fresh process every export finished in 5-10 s on Kaggle
+  too (`results/qat_export_kaggle_smoke_input/`).
+- QAT models in ONNX Runtime (`results/qat_export/`, full-run models, run on the laptop): about
+  95% top-1 on both models; ResNet-18 QAT INT8 is 1.83x faster than FP32, MobileNetV2 QAT INT8 is
+  slower (0.78x) because 35 ReLU6 `Clip` nodes stay in float.
 - ORT fuses QDQ Conv (with float bias) into `QLinearConv`: 52/52 convs in MobileNetV2, 20/20 in
   ResNet-18 (`onnx_ops.json`).
 - Running the converted PyTorch INT8 model on CUDA crashes the Python process on Kaggle.

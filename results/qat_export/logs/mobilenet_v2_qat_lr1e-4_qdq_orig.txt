@@ -1,0 +1,86 @@
+ONNX graph being constructed during exception:
+graph(%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu),
+      %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %activation_post_process_0.observer_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %activation_post_process_0.scale : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %activation_post_process_0.zero_point : Int(1, strides=[1], requires_grad=0, device=cpu),
+      %activation_post_process_0.activation_post_process.eps : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %activation_post_process_0.activation_post_process.min_val : Float(requires_grad=0, device=cpu),
+      %activation_post_process_0.activation_post_process.max_val : Float(requires_grad=0, device=cpu),
+      %features.0.0.weight : Float(32, 3, 3, 3, strides=[27, 9, 3, 1], requires_grad=1, device=cpu),
+      %features.0.0.bias : Float(32, strides=[1], requires_grad=0, device=cpu),
+      %features.0.0.weight_fake_quant.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.0.0.weight_fake_quant.observer_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.0.0.weight_fake_quant.scale : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.0.0.weight_fake_quant.zero_point : Int(1, strides=[1], requires_grad=0, device=cpu),
+      %features.0.0.weight_fake_quant.activation_post_process.eps : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.0.0.weight_fake_quant.activation_post_process.min_val : Float(requires_grad=0, device=cpu),
+      %features.0.0.weight_fake_quant.activation_post_process.max_val : Float(requires_grad=0, device=cpu),
+      %features.1.conv.0.0.weight : Float(32, 1, 3, 3, strides=[9, 9, 3, 1], requires_grad=1, device=cpu),
+      %features.1.conv.0.0.bias : Float(32, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.0.0.weight_fake_quant.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.0.0.weight_fake_quant.observer_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.0.0.weight_fake_quant.scale : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.0.0.weight_fake_quant.zero_point : Int(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.0.0.weight_fake_quant.activation_post_process.eps : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.0.0.weight_fake_quant.activation_post_process.min_val : Float(requires_grad=0, device=cpu),
+      %features.1.conv.0.0.weight_fake_quant.activation_post_process.max_val : Float(requires_grad=0, device=cpu),
+      %features.1.conv.1.weight : Float(16, 32, 1, 1, strides=[32, 1, 1, 1], requires_grad=1, device=cpu),
+      %features.1.conv.1.bias : Float(16, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.1.weight_fake_quant.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.1.weight_fake_quant.observer_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.1.weight_fake_quant.scale : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.1.weight_fake_quant.zero_point : Int(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.1.weight_fake_quant.activation_post_process.eps : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.1.conv.1.weight_fake_quant.activation_post_process.min_val : Float(requires_grad=0, device=cpu),
+      %features.1.conv.1.weight_fake_quant.activation_post_process.max_val : Float(requires_grad=0, device=cpu),
+      %features.2.conv.0.0.weight : Float(96, 16, 1, 1, strides=[16, 1, 1, 1], requires_grad=1, device=cpu),
+      %features.2.conv.0.0.bias : Float(96, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.0.0.weight_fake_quant.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.0.0.weight_fake_quant.observer_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.0.0.weight_fake_quant.scale : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.0.0.weight_fake_quant.zero_point : Int(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.0.0.weight_fake_quant.activation_post_process.eps : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.0.0.weight_fake_quant.activation_post_process.min_val : Float(requires_grad=0, device=cpu),
+      %features.2.conv.0.0.weight_fake_quant.activation_post_process.max_val : Float(requires_grad=0, device=cpu),
+      %features.2.conv.1.0.weight : Float(96, 1, 3, 3, strides=[9, 9, 3, 1], requires_grad=1, device=cpu),
+      %features.2.conv.1.0.bias : Float(96, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.1.0.weight_fake_quant.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.1.0.weight_fake_quant.observer_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.1.0.weight_fake_quant.scale : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.1.0.weight_fake_quant.zero_point : Int(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.1.0.weight_fake_quant.activation_post_process.eps : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.1.0.weight_fake_quant.activation_post_process.min_val : Float(requires_grad=0, device=cpu),
+      %features.2.conv.1.0.weight_fake_quant.activation_post_process.max_val : Float(requires_grad=0, device=cpu),
+      %features.2.conv.2.weight : Float(24, 96, 1, 1, strides=[96, 1, 1, 1], requires_grad=1, device=cpu),
+      %features.2.conv.2.bias : Float(24, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.2.weight_fake_quant.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.2.weight_fake_quant.observer_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.2.weight_fake_quant.scale : Float(1, strides=[1], requires_grad=0, device=cpu),
+      %features.2.conv.2.weight_fake_quant.zero_point : Int(1, strides=[1], requires_grad=0, device=cpu),
+...[4018 lines cut]
+    )  (type 'Tensor')
+        #921: activation_post_process_152.scale defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0.observer_enabled : Byte(1
+    )  (type 'Tensor')
+        #922: activation_post_process_152.zero_point defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0.observer_enabled : B
+    )  (type 'Tensor')
+        #923: activation_post_process_152.activation_post_process.eps defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0.obs
+    )  (type 'Tensor')
+        #924: activation_post_process_152.activation_post_process.min_val defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0
+    )  (type 'Tensor')
+        #925: activation_post_process_152.activation_post_process.max_val defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0
+    )  (type 'Tensor')
+        #926: activation_post_process_153.fake_quant_enabled defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0.observer_ena
+    )  (type 'Tensor')
+        #927: activation_post_process_153.observer_enabled defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0.observer_enabl
+    )  (type 'Tensor')
+        #928: activation_post_process_153.scale defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0.observer_enabled : Byte(1
+    )  (type 'Tensor')
+        #929: activation_post_process_153.zero_point defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0.observer_enabled : B
+    )  (type 'Tensor')
+        #930: activation_post_process_153.activation_post_process.eps defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0.obs
+    )  (type 'Tensor')
+        #931: activation_post_process_153.activation_post_process.min_val defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0
+    )  (type 'Tensor')
+        #932: activation_post_process_153.activation_post_process.max_val defined in (%0 : Float(*, 3, 128, 128, strides=[49152, 16384, 128, 1], requires_grad=0, device=cpu), %activation_post_process_0.fake_quant_enabled : Byte(1, strides=[1], requires_grad=0, device=cpu), %activation_post_process_0
+    )  (type 'Tensor')
