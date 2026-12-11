@@ -112,6 +112,29 @@ for d in (DATA_DIR, RESULTS, LOGS, FIGS):
     d.mkdir(parents=True, exist_ok=True)
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+# The deprecation and ONNX-export warnings print thousands of lines; they hide the stage log.
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+warnings.filterwarnings("ignore", category=UserWarning)
+warnings.filterwarnings("ignore", category=FutureWarning)
+
+
+def usable_cpus():
+    """CPUs this process may really use. In containers (Kaggle) os.cpu_count() can report the
+    host's cores; ORT and torch then start far too many spinning threads and crawl."""
+    n = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
+    try:  # cgroup v2 CPU quota, e.g. "400000 100000" = 4 CPUs
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if quota != "max":
+            n = min(n, max(1, int(int(quota) / int(period))))
+    except Exception:
+        pass
+    return max(1, n)
+
+
+N_CPU = usable_cpus()
+torch.set_num_threads(N_CPU)
+print("os.cpu_count():", os.cpu_count(), "| usable CPUs:", N_CPU)
 IMG = CFG["img_size"]
 print("device:", DEVICE, "| smoke:", SMOKE, "| results:", RESULTS)
 
@@ -284,7 +307,7 @@ def stage0_env():
         numpy=np.__version__, pandas=pd.__version__, matplotlib=matplotlib.__version__,
         cuda_available=torch.cuda.is_available(),
         gpu_name=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
-        cpu_count=os.cpu_count(), quantized_engines=torch.backends.quantized.supported_engines,
+        cpu_count=os.cpu_count(), usable_cpus=N_CPU, quantized_engines=torch.backends.quantized.supported_engines,
         cpu_flags_checked=vnni, has_vnni=has_vnni,
         # ORT CPU guidance: no VNNI -> 7-bit weights (reduce_range=True) to avoid int16 overflow
         ptq_reduce_range=not has_vnni,
@@ -497,13 +520,15 @@ def export_onnx(model, path):
         torch.onnx.export(model, (dummy,), str(path), **kw)  # older torch without the keyword
 
 
-def ort_session(path, threads=None, optimized_path=None):
+def ort_session(path, threads=None, optimized_path=None, exact=False):
+    """ORT CPU session. threads defaults to the usable CPUs (not ORT's own guess, which can be
+    the host's core count inside a container). exact=True turns graph optimizations off."""
     so = ort.SessionOptions()
-    if threads:
-        so.intra_op_num_threads = threads
-        so.inter_op_num_threads = threads
+    so.intra_op_num_threads = threads or N_CPU
+    so.inter_op_num_threads = threads or 1
+    so.graph_optimization_level = (ort.GraphOptimizationLevel.ORT_DISABLE_ALL if exact
+                                   else ort.GraphOptimizationLevel.ORT_ENABLE_ALL)
     if optimized_path:
-        so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         so.optimized_model_filepath = str(optimized_path)
     return ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"])
 
@@ -512,15 +537,16 @@ def evaluate_onnx(path, x, y, exact=False):
     """exact=False: normal ORT (graph optimizations on, QDQ fused into integer kernels).
     exact=True: optimizations off, so ORT runs DequantizeLinear + float ops, an exact float
     simulation of the quantized model, with no integer-kernel effects such as int16 saturation."""
-    so = ort.SessionOptions()
-    so.graph_optimization_level = (ort.GraphOptimizationLevel.ORT_DISABLE_ALL if exact
-                                   else ort.GraphOptimizationLevel.ORT_ENABLE_ALL)
-    sess = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"])
+    t0 = time.time()
+    sess = ort_session(path, exact=exact)
     correct = 0
     for xb, yb in batches(x, y, CFG["eval_batch"]):
         logits = sess.run(None, {"input": preprocess(xb).numpy()})[0]
         correct += (logits.argmax(1) == yb.numpy()).sum()
-    return 100.0 * float(correct) / len(x)
+    acc = 100.0 * float(correct) / len(x)
+    print(f"    eval {Path(path).name} ({'exact' if exact else 'on-kernel'}, {len(x)} images): "
+          f"{acc:.2f}% in {time.time() - t0:.0f}s")
+    return acc
 
 
 def stage2_fold_export(name):
@@ -923,9 +949,7 @@ def stage7_export(name, run, which):
     xb = preprocess(x_test[:64])
     with torch.no_grad():
         ref = model(xb).numpy()
-    so = ort.SessionOptions()
-    so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
-    out = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"]).run(None, {"input": xb.numpy()})[0]
+    out = ort_session(path, exact=True).run(None, {"input": xb.numpy()})[0]
     info.update(max_abs_logit_diff_vs_torch=float(np.abs(out - ref).max()),
                 argmax_agreement_vs_torch=float((out.argmax(1) == ref.argmax(1)).mean()))
     acc = evaluate_onnx(path, x_test, y_test)
@@ -1121,7 +1145,7 @@ def bench_torch():
                     t0 = time.perf_counter()
                     m(x)
                     raw.append(dict(model=key[0], variant=key[1], round=r, ms=(time.perf_counter() - t0) * 1e3))
-    torch.set_num_threads(os.cpu_count())
+    torch.set_num_threads(N_CPU)
     g = pd.DataFrame(raw).groupby(["model", "variant"])["ms"]
     df = pd.DataFrame(dict(median_ms=g.median(), p95_ms=g.quantile(0.95), mean_ms=g.mean(), std_ms=g.std())).reset_index()
     df["qengine"] = QENGINE
