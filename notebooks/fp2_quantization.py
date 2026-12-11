@@ -65,15 +65,20 @@ if SMOKE:
 # Log every manual change here: dict(param=..., old=..., new=..., reason=...)
 CHANGES = []
 
-# Testing hook: stage names listed here raise on purpose (checks the error handling).
+# Time limit (seconds) for the stages that can hang (QAT export, kernel check). When it runs
+# out, the stack of every thread is saved to results/logs/ and the run moves on.
 import os
+STAGE_TIMEOUT_S = int(os.environ.get("FP2_STAGE_TIMEOUT") or (600 if SMOKE else 1200))
+
+# Testing hooks: stage names listed here raise (FP2_FORCE_FAIL) or hang (FP2_FORCE_HANG) on purpose.
 FORCE_FAIL = set(filter(None, os.environ.get("FP2_FORCE_FAIL", "").split(",")))
+FORCE_HANG = set(filter(None, os.environ.get("FP2_FORCE_HANG", "").split(",")))
 
 # %% [markdown]
 # ## Imports and paths
 
 # %%
-import copy, json, math, platform, subprocess, sys, time, traceback, warnings
+import copy, faulthandler, json, math, platform, subprocess, sys, threading, time, traceback, warnings
 from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
@@ -178,21 +183,58 @@ def short_traceback(max_line=2000, head=60, tail=20):
     return "\n".join(lines)
 
 
-def run_stage(stage, model_name, outputs, fn):
+TIMED_OUT = []  # stack files of stages that hit their time limit
+
+
+def skip_stage(reason):
+    raise RuntimeError(reason)
+
+
+def run_with_timeout(fn, timeout, stack_file):
+    """Run fn in a worker thread and wait at most `timeout` seconds. If it is still running,
+    save the stack of every thread (shows the line it hangs on) and raise TimeoutError; the
+    stuck thread is left behind (daemon) so the rest of the notebook can go on."""
+    box = {}
+
+    def target():
+        try:
+            fn()
+        except BaseException as e:
+            box["exc"] = e
+
+    th = threading.Thread(target=target, daemon=True)
+    th.start()
+    th.join(timeout)
+    if th.is_alive():
+        with open(stack_file, "w") as f:
+            faulthandler.dump_traceback(file=f, all_threads=True)
+        TIMED_OUT.append(str(stack_file))
+        raise TimeoutError(f"stage still running after {timeout}s; thread stacks saved to {stack_file}")
+    if "exc" in box:
+        raise box["exc"]
+
+
+def run_stage(stage, model_name, outputs, fn, timeout=None):
     """Run fn() unless all outputs exist. An exception is logged, not raised,
-    so stages that do not depend on this one still run."""
+    so stages that do not depend on this one still run. With a timeout, a hanging stage is
+    stopped waiting for (see run_with_timeout)."""
     status = load_json(STATUS_FILE) if STATUS_FILE.exists() else {}
     key = f"{stage}/{model_name}"
     if outputs and all(Path(p).exists() for p in outputs):
         print(f"[skip] {key} (outputs exist)")
         return True
-    print(f"[run ] {key}")
+    print(f"[run ] {key}" + (f" (time limit {timeout}s)" if timeout else ""), flush=True)
     t0 = time.time()
     try:
         if stage in FORCE_FAIL:
             raise RuntimeError(f"FP2_FORCE_FAIL asked stage '{stage}' to fail (error-handling test)")
+        if stage in FORCE_HANG:
+            fn = lambda: time.sleep(10**6)  # hang-handling test
         seed_everything()
-        fn()
+        if timeout:
+            run_with_timeout(fn, timeout, LOGS / f"{stage}_{model_name}_stacks.txt")
+        else:
+            fn()
         status[key] = dict(ok=True, seconds=round(time.time() - t0, 1))
         print(f"[ ok ] {key} in {time.time() - t0:.1f}s")
         return True
@@ -1036,13 +1078,19 @@ def stage7_kernel_check(name):
 for name in MODELS:
     d = mdir(name)
     for run in QAT_RUNS:
+        # If one QDQ export hung, the next ones would most likely hang too: skip them.
+        qdq_hung = [s for s in TIMED_OUT if "_export_qdq_" in s]
+        if qdq_hung:
+            qdq_fn = lambda: skip_stage(f"skipped: an earlier QDQ export hung, see {qdq_hung[0]}")
+        else:
+            qdq_fn = lambda: stage7_export(name, run, "qdq")
         run_stage(f"{run}_export_qdq", name, [d / f"{run}_qdq.onnx", d / f"{run}_qdq.json"],
-                  lambda: stage7_export(name, run, "qdq"))
+                  qdq_fn, timeout=STAGE_TIMEOUT_S)
         run_stage(f"{run}_export_int8", name, [d / f"{run}_int8.onnx", d / f"{run}_int8.json"],
-                  lambda: stage7_export(name, run, "int8"))
-    run_stage("onnx_ops", name, [d / "onnx_ops.json"], lambda: stage7_ops(name))
+                  lambda: stage7_export(name, run, "int8"), timeout=STAGE_TIMEOUT_S)
+    run_stage("onnx_ops", name, [d / "onnx_ops.json"], lambda: stage7_ops(name), timeout=STAGE_TIMEOUT_S)
     run_stage("kernel_check", name, [d / "kernel_check.csv", d / "kernel_check.json"],
-              lambda: stage7_kernel_check(name))
+              lambda: stage7_kernel_check(name), timeout=STAGE_TIMEOUT_S)
 
 # %% [markdown]
 # ## Stage 8: GPU INT8 evidence
